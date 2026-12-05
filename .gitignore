@@ -1,0 +1,36 @@
+# 파일: .gitignore
+# 목적: 빌드 산출물·비밀값·영상·모델·로컬 설정이 공개 레포에 올라가지 않게 한다.
+# 기능: Go·Node·Python·편집기·환경변수·의료영상·모델 가중치 제외
+# 연관:
+#   - .env.example — 커밋하는 설정 예시 (실제 .env는 제외)
+#   - docs/ai-tasks/00-공통규칙.md — 1장 공개 저장소 규칙
+#   - 지시문서: docs/ai-tasks/00-초기설정-명령.md
+bin/
+*.exe
+web/node_modules/
+web/dist/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+.env
+.env.*
+!.env.example
+*.log
+.idea/
+.vscode/
+Thumbs.db
+# 의료영상·모델 — 절대 커밋하지 않는다 (시험 영상은 팬텀으로 생성)
+*.dcm
+*.nii
+*.nii.gz
+*.nrrd
+*.mha
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.zip
+nv-data/
+nv-run/

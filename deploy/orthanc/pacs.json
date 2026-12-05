@@ -1,0 +1,33 @@
+{
+  "_meta": {
+    "파일": "deploy/orthanc/pacs.json",
+    "목적": "병원 PACS를 모사하는 Orthanc(pacs)의 개발용 설정을 고정한다.",
+    "기능": "AET PACS, AI 노드 NVAI 등록, DICOMweb, 개발 계정, StableAge 5초",
+    "연관": [
+      "deploy/compose.dev.yml — 이 파일을 /etc/orthanc/orthanc.json 으로 마운트",
+      "deploy/orthanc/ainode.json — 반대편 모달리티",
+      "deploy/orthanc/README.md — 이미지 태그·_meta 처리",
+      ".env.example — 개발 계정 nv 와 같은 값",
+      "worker/tests/test_stack_echo.py — pacs 에서 NVAI 로 C-ECHO",
+      "지시문서: docs/ai-tasks/w01/W01-01-repo-bootstrap.md",
+      "요구사항: 없음 (기반 코드)"
+    ]
+  },
+  "Name": "NV-PACS",
+  "DicomAet": "PACS",
+  "DicomModalities": {
+    "NVAI": ["NVAI", "ainode", 4242]
+  },
+  "DicomWeb": {
+    "Enable": true,
+    "Root": "/dicom-web/",
+    "EnableWado": true,
+    "WadoRoot": "/wado"
+  },
+  "AuthenticationEnabled": true,
+  "RegisteredUsers": {
+    "nv": "nv"
+  },
+  "RemoteAccessAllowed": true,
+  "StableAge": 5
+}

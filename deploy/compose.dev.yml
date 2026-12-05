@@ -1,0 +1,68 @@
+# 파일: deploy/compose.dev.yml
+# 목적: 로컬과 CI가 같은 PostgreSQL·Orthanc 두 대(pacs, ainode)를 띄우게 한다.
+# 기능: db(55433), pacs(8042·4242), ainode(8043·4243), 이름 있는 볼륨, healthcheck
+# 연관:
+#   - deploy/orthanc/pacs.json — pacs 설정 (orthanc.json 으로 마운트)
+#   - deploy/orthanc/ainode.json — ainode 설정
+#   - deploy/orthanc/README.md — 이미지 태그·설정 파일을 읽는 방식
+#   - .env.example — NV_DB_URL·NV_PACS_URL·NV_AINODE_URL
+#   - worker/tests/test_stack_echo.py — C-ECHO 양방향
+#   - Taskfile.yml — stack-up·db-up·psql
+#   - .github/workflows/ci.yml — stack job
+#   - 지시문서: docs/ai-tasks/w01/W01-01-repo-bootstrap.md
+#   - 요구사항: 없음 (기반 코드)
+
+name: neurovessel-dev
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: nv
+      POSTGRES_PASSWORD: nv
+      POSTGRES_DB: nv
+      POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+    ports:
+      - "55433:5432"
+    volumes:
+      - nv-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nv -d nv"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  pacs:
+    image: orthancteam/orthanc:26.11.1
+    environment:
+      DICOM_WEB_PLUGIN_ENABLED: "true"
+    volumes:
+      - ./orthanc/pacs.json:/etc/orthanc/orthanc.json:ro
+      - nv-pacs:/var/lib/orthanc/db
+    ports:
+      - "8042:8042"
+      - "4242:4242"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import base64,urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8042/system', headers={'Authorization':'Basic '+base64.b64encode(b'nv:nv').decode()}), timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  ainode:
+    image: orthancteam/orthanc:26.11.1
+    volumes:
+      - ./orthanc/ainode.json:/etc/orthanc/orthanc.json:ro
+      - nv-ainode:/var/lib/orthanc/db
+    ports:
+      - "8043:8042"
+      - "4243:4242"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import base64,urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8042/system', headers={'Authorization':'Basic '+base64.b64encode(b'nv:nv').decode()}), timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  nv-pg: {}
+  nv-pacs: {}
+  nv-ainode: {}

@@ -1,0 +1,40 @@
+# 파일: worker/pyproject.toml
+# 목적: nvworker 패키지와 ruff·pytest 설정을 한 파일에 둔다.
+# 기능: 패키지 이름, ruff 규칙, pytest 마커(stack, concurrency)
+# 연관:
+#   - worker/nvworker/__init__.py — 패키지
+#   - worker/nvworker/__main__.py — python -m nvworker
+#   - worker/requirements.txt — 실행 의존성 (이 파일에 중복하지 않음)
+#   - worker/tests/test_stack_echo.py — stack 마커
+#   - scripts/test_check_headers.py — pytest 가 scripts 도 수집
+#   - scripts/test_check_phi_logging.py — pytest 가 scripts 도 수집
+#   - Taskfile.yml — ruff·pytest 가 이 설정을 읽음
+#   - 지시문서: docs/ai-tasks/w01/W01-01-repo-bootstrap.md
+#   - 요구사항: 없음 (기반 코드)
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nvworker"
+version = "0.1.0"
+description = "NeuroVessel 분석 worker"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["nvworker*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.pytest.ini_options]
+markers = [
+    "stack: Orthanc compose 가 떠 있을 때만 실행한다",
+    "concurrency: 동시성 반복 시험",
+]

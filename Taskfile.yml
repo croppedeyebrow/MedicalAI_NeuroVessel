@@ -1,0 +1,114 @@
+# 파일: Taskfile.yml
+# 목적: 개발·검사 명령을 한 곳에 모아 윈도우 로컬과 리눅스 CI가 똑같은 명령을 쓰게 한다.
+# 기능: stack-up, stack-down, db-up, db-down, psql, gen, lint, check-headers, test, test-race, test-py, test-stack, test-web, test-concurrency, test-chaos, dev, build, seed-phantoms, trace
+# 연관:
+#   - deploy/compose.dev.yml — stack-up·db-up·psql 대상
+#   - sqlc.yaml — gen 이 Docker 안 sqlc 에 넘기는 설정
+#   - .golangci.yml — lint 규칙
+#   - scripts/check_headers.py — check-headers·lint 가 실행
+#   - scripts/check_phi_logging.py — lint 가 실행
+#   - worker/pyproject.toml — ruff·pytest 설정
+#   - worker/requirements.txt — test-py 가상환경의 의존성
+#   - cmd/neurovessel/main.go — 이후 serve·build 대상
+#   - web/package.json — test-web 이 쓰는 npm 스크립트
+#   - .github/workflows/ci.yml — CI가 같은 태스크를 호출
+#   - (예정 W04-01) test/concurrency — test-concurrency 대상
+#   - (예정 W04-01) test/chaos — test-chaos 대상
+#   - (예정 W02-01) tools/phantom/make.py — seed-phantoms 대상
+#   - (예정 W10-02) scripts/trace_check.py — trace 대상
+#   - 지시문서: docs/ai-tasks/w01/W01-01-repo-bootstrap.md
+#   - 요구사항: 없음 (기반 코드)
+
+version: '3'
+
+vars:
+  ROUNDS: '{{.ROUNDS | default "20"}}'
+  SQLC_IMAGE: sqlc/sqlc:1.31.1
+  PY: '{{if eq OS "windows"}}worker/.venv/Scripts/python{{else}}worker/.venv/bin/python{{end}}'
+
+tasks:
+  stack-up:
+    desc: 개발 DB·Orthanc pacs·ainode 를 띄운다
+    cmds: ['docker compose -f deploy/compose.dev.yml up -d --wait']
+
+  stack-down:
+    desc: 개발 스택을 내린다
+    cmds: ['docker compose -f deploy/compose.dev.yml down']
+
+  db-up:
+    desc: 개발 PostgreSQL 16 만 띄운다 (호스트 포트 55433)
+    cmds: ['docker compose -f deploy/compose.dev.yml up -d --wait db']
+
+  db-down:
+    desc: 개발 DB 만 멈춘다 (Orthanc 는 유지)
+    cmds: ['docker compose -f deploy/compose.dev.yml stop db']
+
+  psql:
+    desc: 컨테이너 안 psql 로 개발 DB 에 붙는다 (task psql -- -c "select 1")
+    cmds: ['docker compose -f deploy/compose.dev.yml exec db psql -U nv -d nv {{.CLI_ARGS}}']
+
+  gen:
+    desc: db/queries 의 SQL 에서 Go 코드를 생성한다 (Docker 안 sqlc)
+    cmds: ['docker run --rm -v "{{.USER_WORKING_DIR}}:/src" -w /src {{.SQLC_IMAGE}} generate']
+
+  check-headers:
+    desc: 모든 파일의 헤더 주석을 검사한다
+    cmds: ['python scripts/check_headers.py']
+
+  lint:
+    desc: golangci-lint, ruff, 헤더 주석, 식별 정보 출력 검사
+    cmds:
+      - golangci-lint run ./...
+      - '{{.PY}} -m ruff check --config worker/pyproject.toml worker ml tools scripts'
+      - task: check-headers
+      - '{{.PY}} scripts/check_phi_logging.py'
+
+  test:
+    desc: Go 시험 (로컬 윈도우 — race 없음)
+    cmds: ['go test -count=1 -p 1 ./...']
+
+  test-race:
+    desc: 경쟁 탐지 포함 Go 시험 (리눅스 CI)
+    cmds: ['go test -race -count=1 -p 1 ./...']
+
+  test-py:
+    desc: worker·tools·scripts pytest (stack·concurrency 제외)
+    cmds:
+      - '{{.PY}} -m pytest -c worker/pyproject.toml worker tools scripts -m "not stack and not concurrency" -q'
+
+  test-stack:
+    desc: Orthanc 왕복 시험 (stack-up 상태 필요)
+    cmds:
+      - go test -count=1 -tags stack ./...
+      - '{{.PY}} -m pytest -c worker/pyproject.toml worker tools scripts -m stack -q'
+
+  test-web:
+    desc: 프론트 타입 검사 + Vitest
+    dir: web
+    cmds:
+      - npm run typecheck
+      - npm test
+
+  test-concurrency:
+    desc: 동시성 시험 (W04-01 이후)
+    cmds: ['echo test-concurrency 는 W04-01 이후']
+
+  test-chaos:
+    desc: 강제 종료 시험 (W04-01 이후)
+    cmds: ['echo test-chaos 는 W04-01 이후']
+
+  dev:
+    desc: serve + gateway + worker + Vite (W01-02 이후)
+    cmds: ['echo dev 는 W01-02 이후']
+
+  build:
+    desc: 화면 빌드 후 실행 파일 생성 (W01-02 이후)
+    cmds: ['echo build 는 W01-02 이후']
+
+  seed-phantoms:
+    desc: 팬텀 생성 후 pacs 업로드 (W02-01 이후)
+    cmds: ['echo seed-phantoms 는 W02-01 이후']
+
+  trace:
+    desc: 추적표 생성·검사 (W10-02 이후)
+    cmds: ['echo trace 는 W10-02 이후']

@@ -1,0 +1,19 @@
+/*
+파일: web/src/index.css
+목적: 빈 화면의 기본 글자와 여백을 정한다.
+기능: 본문 글꼴·여백
+연관:
+  - web/src/main.tsx — 이 스타일을 읽음
+  - web/src/App.tsx — 적용 대상
+  - 지시문서: docs/ai-tasks/w01/W01-01-repo-bootstrap.md
+  - 요구사항: 없음 (기반 코드)
+*/
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", sans-serif;
+}
+
+main {
+  padding: 2rem;
+}
