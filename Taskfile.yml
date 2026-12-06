@@ -9,7 +9,9 @@
 #   - scripts/check_phi_logging.py — lint 가 실행
 #   - worker/pyproject.toml — ruff·pytest 설정
 #   - worker/requirements.txt — test-py 가상환경의 의존성
-#   - cmd/neurovessel/main.go — 이후 serve·build 대상
+#   - cmd/neurovessel/main.go — serve·migrate 분기
+#   - cmd/neurovessel/serve.go — task dev 가 실행
+#   - cmd/neurovessel/migrate.go — task dev 가 먼저 up
 #   - web/package.json — test-web 이 쓰는 npm 스크립트
 #   - .github/workflows/ci.yml — CI가 같은 태스크를 호출
 #   - (예정 W04-01) test/concurrency — test-concurrency 대상
@@ -78,8 +80,10 @@ tasks:
 
   test-stack:
     desc: Orthanc 왕복 시험 (stack-up 상태 필요)
+    env:
+      NV_STACK_TEST: "1"
     cmds:
-      - go test -count=1 -tags stack ./...
+      - go test -count=1 -p 1 -tags stack ./...
       - '{{.PY}} -m pytest -c worker/pyproject.toml worker tools scripts -m stack -q'
 
   test-web:
@@ -97,9 +101,28 @@ tasks:
     desc: 강제 종료 시험 (W04-01 이후)
     cmds: ['echo test-chaos 는 W04-01 이후']
 
+  dev-migrate:
+    desc: 개발 DB 에 마이그레이션을 적용한다
+    cmds: ['go run ./cmd/neurovessel migrate up']
+
+  dev-serve:
+    desc: HTTP 서버 (:8090)
+    deps: [dev-migrate]
+    cmds: ['go run ./cmd/neurovessel serve']
+
+  dev-worker:
+    desc: 분석 worker 심장박동
+    deps: [dev-migrate]
+    cmds: ['{{.PY}} -m nvworker run']
+
+  dev-web:
+    desc: Vite 개발 서버
+    dir: web
+    cmds: ['npm run dev']
+
   dev:
-    desc: serve + gateway + worker + Vite (W01-02 이후)
-    cmds: ['echo dev 는 W01-02 이후']
+    desc: serve + worker + Vite
+    deps: [dev-serve, dev-worker, dev-web]
 
   build:
     desc: 화면 빌드 후 실행 파일 생성 (W01-02 이후)

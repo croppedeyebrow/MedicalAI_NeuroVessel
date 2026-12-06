@@ -7,7 +7,7 @@
  *   - web/src/test/setup.ts — Vitest 가 jest-dom 을 읽게 한다
  *   - web/src/App.test.tsx — test 가 실행하는 화면 시험
  *   - web/README.md — package.json·tsconfig 설명
- *   - (예정 W01-02) internal/app/router.go — 프록시 대상 neurovessel serve :8090
+ *   - internal/app/router.go — 프록시 대상 neurovessel serve :8090
  *   - 지시문서: docs/ai-tasks/w01/W01-01-repo-bootstrap.md
  *   - 요구사항: 없음 (기반 코드)
  */

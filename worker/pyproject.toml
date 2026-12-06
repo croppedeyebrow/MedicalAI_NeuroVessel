@@ -4,6 +4,9 @@
 # 연관:
 #   - worker/nvworker/__init__.py — 패키지
 #   - worker/nvworker/__main__.py — python -m nvworker
+#   - worker/nvworker/heartbeat.py — run 이 부르는 심장박동
+#   - worker/nvworker/sql/platform.sql — 패키지 데이터
+#   - worker/tests/test_heartbeat.py — pytest
 #   - worker/requirements.txt — 실행 의존성 (이 파일에 중복하지 않음)
 #   - worker/tests/test_stack_echo.py — stack 마커
 #   - scripts/test_check_headers.py — pytest 가 scripts 도 수집
@@ -25,6 +28,9 @@ requires-python = ">=3.11"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["nvworker*"]
+
+[tool.setuptools.package-data]
+nvworker = ["sql/*.sql"]
 
 [tool.ruff]
 line-length = 100
