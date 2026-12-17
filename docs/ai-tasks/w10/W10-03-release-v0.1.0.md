@@ -15,7 +15,7 @@
 | 항목 | 내용 |
 |---|---|
 | 브랜치 | `chore/w10-03-release-v0.1.0` (최신 `master`에서 생성) |
-| 주차 | 10주차 — 3D 보기·규제 문서·릴리스 |
+| 주차 | 10주차 — 3D 보기·규제·사이버보안·릴리스 ✚ |
 | 계획 시간 | 3h |
 | 선행 작업 (master 병합 필요) | [W10-02](../w10/W10-02-regulatory-trace.md) `chore/w10-02-regulatory-trace` |
 | 요구사항 / 위험 / 시험 | 전체 / 전체 / 전체 |
@@ -45,6 +45,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -59,7 +60,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ
@@ -125,20 +128,22 @@ git tag -a v0.1.0 -m "NeuroVessel MVP (연구용)"     # master 병합 후 사�
 | 결과 연결 | TST-DEID-004~005 | 0건 |
 | 좌표 | TST-COORD-001~005, TST-VIEW-001·003 | 통과 |
 | 성능 | `nvml.eval_det` 재실행 | 보고서 숫자와 같음 |
-| 게이트·롤백 | TST-MDL-001~003 | 통과 |
+| 해부학 필터 | TST-AF-001~006 + 필터 전·후 보고서 | 통과, 걸러진 진짜 병변 건수 기록 |
+| 게이트·롤백 (공통 모듈) | TST-MDL-001~005 | 통과 |
+| 사이버보안 | TST-SEC-003~007, `audit verify` | 통과, SBOM·취약점 결과 저장 |
 | 데모 | 대본 완주 | 5분 이내 |
 
-측정 환경(CPU·RAM·Windows·Docker Desktop·PG·Orthanc 태그·Go·Python·Node 판)과 미룬 요구사항·V1 계획(CTA, C++ 가속, 단계별 이어하기, Secondary Capture, 외부 검증)을 문서 끝에.
+측정 환경(CPU·RAM·Windows·Docker Desktop·PG·Orthanc 태그·Go·Python·Node 판)과 미룬 요구사항·V1 계획(CTA, C++ 가속, 단계별 이어하기, Secondary Capture, 정맥 분할 모델, 외부 검증)을 문서 끝에.
 
 ### 데모 대본 (5분)
 
 1. 상태 표시줄 — PACS·AI 노드·worker 정상 (20초)
 2. 공개 데이터 검사 업로드 → 판독 목록 실시간 → 단계 진행 (60초)
-3. 뷰어: 혈관 마스크·후보 마커·패널, 3D 보기 (60초)
+3. 뷰어: 혈관 마스크·후보 마커·패널, **해부학 필터로 제외됨 목록 펼치기**, 3D 보기 (60초)
 4. 검토: 확정·기각·놓친 병변 추가·서명 (45초)
 5. CT 업로드 → 대상 아님 / 손상 시리즈 → 분석 실패 SR (30초)
-6. 평가 화면: 크기 구간별 성능과 한계 (30초)
-7. 모델 게이트 불합격 → 활성화 거부 → 롤백 (35초)
+6. 평가 화면: **필터 전·후** 크기 구간별 성능, 걸러진 진짜 병변, 한계 (30초)
+7. 공통 MLOps 모듈 게이트 불합격 → 활성화 거부 → 롤백, 서명 안 된 모델 로드 거부 (35초)
 
 ## 헤더 주석에 적을 연관 정보
 

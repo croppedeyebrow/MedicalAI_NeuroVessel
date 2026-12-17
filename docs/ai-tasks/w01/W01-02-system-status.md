@@ -17,7 +17,7 @@
 |---|---|
 | 브랜치 | `feat/w01-02-system-status` (최신 `master`에서 생성) |
 | 주차 | 1주차 — 기반 슬라이스: 부트스트랩·시스템 상태·로그인 |
-| 계획 시간 | 7h |
+| 계획 시간 | 6h |
 | 선행 작업 (master 병합 필요) | [W01-01](../w01/W01-01-repo-bootstrap.md) `chore/w01-01-repo-bootstrap` |
 | 요구사항 / 위험 / 시험 | REQ-AUD-001(골격) / HAZ-11 / TST-SYS-001~003 |
 
@@ -46,6 +46,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -60,7 +61,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ

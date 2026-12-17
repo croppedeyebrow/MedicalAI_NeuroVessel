@@ -46,6 +46,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -60,7 +61,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ
@@ -115,8 +118,11 @@ erDiagram
         text train_manifest_sha256
         text code_git_sha
         jsonb train_config
-        jsonb gate_report
-        text status
+        text ledger_id "공통 모듈 원장 ID"
+        jsonb gate_report "원장 사본"
+        text status "원장 사본"
+        bytea signature
+        text signature_key_id
     }
     job {
         bigint id PK
@@ -161,7 +167,7 @@ erDiagram
 
 ## 상세 명세
 
-### 데이터와 이용 조건 (기획서 9.1)
+### 데이터와 이용 조건 (상세설계 9.1)
 
 | 데이터 | 쓰임 | 이용 조건 |
 |---|---|---|
@@ -181,13 +187,13 @@ erDiagram
 - 결과 `split_v1.csv`는 `C:/nv-data/manifest/`에, **해시는 `ml/configs/splits.json`에 커밋**. 분할을 바꾸면 `v2`로 새로 만든다.
 - test 분할 영상은 `C:/nv-data/sealed-test/`로 복사. `nvml/paths.py`의 가드: 학습 모듈(`train_*`)이 `sealed-test` 경로를 열면 `SealedTestAccess` 예외 (TST-DATA-003).
 
-### 누수 검사 (TST-DATA-002, 기획서 9.4)
+### 누수 검사 (TST-DATA-002, 상세설계 9.4)
 
 1. 화소 배열 SHA-256 완전 일치.
 2. 64³로 줄여 정규화한 볼륨의 상관계수 ≥ 0.98 → 동일인 의심 목록.
 3. TopCoW의 `MRA_Lausanne` 20건 ↔ ds003949 대조군을 특히 확인. 의심 쌍은 **검출 평가셋(Lausanne test)에서 제외**하고 `leakage_report.md`(C:/nv-run/reports/)에 남긴다. 사람 눈 확인 칸을 둔다.
 
-### 분할 모델 (기획서 13.2, 다중 클래스로 시작)
+### 분할 모델 (상세설계 13.2, 다중 클래스로 시작)
 
 - MONAI 3D UNet, 채널 (16,32,64,128), 출력 14(배경 + TopCoW 13 혈관). 혈관 이진 마스크 = 배경 아님.
 - 입력 96³ 패치, 0.5mm 등방, 강도 0.5~99.5 백분위 정규화 (전처리 코드는 W06-02 worker와 **같은 함수**를 import — `ml`이 `worker`를 editable 설치).
@@ -197,7 +203,8 @@ erDiagram
 ### 등록
 
 - `models register`: 파일 SHA-256 계산 → `C:/nv-run/models/{name}/{semver}.onnx`로 복사(이미 있으면 해시 비교) → `model_version` INSERT(`code_git_sha`는 `git rev-parse HEAD`, 작업 트리가 더러우면 거부).
-- **개발 초기 예외:** 해당 이름에 ACTIVE가 없으면 첫 등록을 ACTIVE로. 이 예외 코드에 `// W09-01에서 제거` 주석.
+- **개발 초기 예외:** 해당 이름에 ACTIVE가 없으면 첫 등록을 ACTIVE로. 이 예외 코드에 `// W09-01(공통 MLOps 모듈 연결)에서 제거` 주석.
+- 이 `model_version` 테이블은 **로컬 등록**이다. W09-01에서 공통 MLOps 모듈(PackVision)의 모델 원장에 연결되면, 원장이 원본이 되고 이 테이블은 `ledger_id`를 가진 사본이 된다. 그래서 원장 기능(게이트·배포 이력)을 여기서 미리 만들지 않는다.
 
 ## 헤더 주석에 적을 연관 정보
 
@@ -218,7 +225,7 @@ erDiagram
 ## 만들지 않을 것
 
 - worker 추론 (W06-02)
-- 게이트·활성화 API (W09-01)
+- 게이트·활성화 API (W09-01, 공통 MLOps 모듈 연결)
 - CTA 학습 (V1)
 - 하이퍼파라미터 탐색
 

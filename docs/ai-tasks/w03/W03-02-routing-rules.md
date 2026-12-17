@@ -46,6 +46,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -60,7 +61,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ
@@ -159,7 +162,7 @@ erDiagram
 | `internal/routing/evaluate_test.go` | TST-RTE-001~009 표 시험 | 시험 |
 | `internal/gateway/ingest.go` | 수신 시 태그 수집 → 평가 → QUEUED/SKIPPED | 백엔드 |
 | `internal/pacs/series.go` | 라우팅용 태그·슬라이스 위치 조회 | 통신 |
-| `internal/platform/idempotency/{middleware.go,complete.go}` | 멱등키 (WaferMES와 같은 규약) | 백엔드 |
+| `internal/platform/idempotency/{middleware.go,complete.go}` | 멱등키 (공통 개발 규칙과 같은 규약) | 백엔드 |
 | `internal/platform/audit/audit.go` | 감사 기록 | 백엔드 |
 | `web/src/lib/idempotency.ts · web/src/components/ProblemAlert.tsx` | 멱등 변이 훅, 오류 표시 | 프론트 |
 | `web/src/features/ops/{RoutingRulesPage.tsx,api.ts}` | 규칙 화면 | 프론트 |
@@ -178,7 +181,7 @@ erDiagram
 | `max` / `min` | `fact`, `value` | 수치 사실(`slice_spacing_mm`, `pixel_spacing_mm`, `num_slices`, `age_years`) 비교 |
 | `not_duplicate` | `hours` | gateway가 미리 계산한 `duplicate_within_hours` 사실 사용 |
 
-기본 규칙 v1 = 기획서 7.2 표 + `RT_CTA_DISABLED`(MVP는 CTA 분석 안 함). 값이 없을 때 처리: `BodyPartExamined` 없음 → 설명 문구로 판단, `PatientAge` 없음 → 통과 + `warnings: ["AGE_MISSING"]`.
+기본 규칙 v1 = 상세설계 7.2 표 + `RT_CTA_DISABLED`(MVP는 CTA 분석 안 함). 값이 없을 때 처리: `BodyPartExamined` 없음 → 설명 문구로 판단, `PatientAge` 없음 → 통과 + `warnings: ["AGE_MISSING"]`.
 
 ### 평가기 (순수 함수)
 
@@ -198,7 +201,11 @@ func Evaluate(f Facts, rules []Rule) Decision   // 불합격 사유는 전부 �
 
 ### 멱등키
 
-WaferMES W02-02 상세 명세의 1~5 규칙을 그대로 쓴다 (범위 = 사용자·`METHOD 패턴`·키, 본문 해시, IN_PROGRESS 30초).
+1. 쓰기 요청은 `Idempotency-Key`(UUID) 필수, 없으면 400 `IDEMPOTENCY_KEY_REQUIRED`.
+2. 범위 = 사용자 · `METHOD 경로 패턴` · 키. 다른 사용자의 같은 키는 별개.
+3. 같은 키에 본문 SHA-256이 다르면 409 `IDEMPOTENCY_KEY_REUSED`.
+4. 같은 키가 처리 중(`IN_PROGRESS`, 30초 안)이면 409 `REQUEST_IN_PROGRESS`. 30초가 지나면 버려진 것으로 보고 다시 처리.
+5. 완료된 키는 저장된 상태 코드·본문을 그대로 재생. `idempotency.Complete`는 업무 쓰기와 **같은 트랜잭션**에서 기록한다.
 
 ## 헤더 주석에 적을 연관 정보
 
@@ -225,7 +232,7 @@ WaferMES W02-02 상세 명세의 1~5 규칙을 그대로 쓴다 (범위 = 사용
 
 ## 수용 기준
 
-- [ ] TST-RTE-001~008 기획서 7.2 규칙별 합격·불합격 사례가 사유 코드까지 일치
+- [ ] TST-RTE-001~008 상세설계 7.2 규칙별 합격·불합격 사례가 사유 코드까지 일치
 - [ ] TST-RTE-009 여러 규칙 동시 위반 → 사유 전부 반환
 - [ ] CT 팬텀 업로드 → `SKIPPED` + `RT_CTA_DISABLED`, 화면에 사유 표시 (stack)
 - [ ] `routing_decision`에 SeriesDescription·PatientAge 원문 없음 (시험)
@@ -249,7 +256,7 @@ task test-stack
 작게 나눠 이 순서로 커밋한다. `test(...)` 커밋에서 시험이 실패하는 것을 확인한 뒤 구현 커밋으로 넘어간다. `└ 본문 끝:`이 있는 커밋은 위험 통제 파일을 바꾸므로 커밋 본문 마지막 줄에 그 `Refs:`를 적는다. Squash merge 후 master 커밋 제목은 PR 제목이 된다.
 
 ```
-test(routing): 기획서 7.2 규칙 표 시험 추가
+test(routing): 상세설계 7.2 규칙 표 시험 추가
 feat(routing): 순수 평가기와 규칙 형식
     └ 본문 끝: Refs: REQ-RTE-001, HAZ-06, TST-RTE-001~009
 feat(db): 0004_routing 규칙·멱등키

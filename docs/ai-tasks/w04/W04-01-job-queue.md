@@ -46,6 +46,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -60,7 +61,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ

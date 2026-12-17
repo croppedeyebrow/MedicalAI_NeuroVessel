@@ -45,6 +45,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -59,7 +60,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ
@@ -119,7 +122,7 @@ start http://localhost:8042                 # Orthanc Explorer (pacs), 계정 nv
 | `.golangci.yml / .editorconfig` | 린트·편집기 규칙 | DX |
 | `.github/workflows/ci.yml` | go·python·web·headers·stack 5개 job (ubuntu-latest) | DX |
 | `.github/pull_request_template.md` | PR 형식 (문서 폴더 `github/`에서 복사) | DX |
-| `scripts/check_headers.py` | 헤더 주석 검사기 (WaferMES 검사기 + 규칙 추가) | DX |
+| `scripts/check_headers.py` | 헤더 주석 검사기 (공통 개발 규칙의 검사기 + NeuroVessel 규칙 추가) | DX |
 | `scripts/test_check_headers.py` | 검사기 시험 | 시험 |
 | `scripts/check_phi_logging.py` | 로그 호출에 식별 태그 이름이 들어가면 실패 | DX |
 | `scripts/test_check_phi_logging.py` | 검사기 시험 | 시험 |
@@ -139,14 +142,14 @@ start http://localhost:8042                 # Orthanc Explorer (pacs), 계정 nv
 
 ### Taskfile.yml
 
-WaferMES `Taskfile.yml`을 출발점으로, 아래를 바꾼다.
+공통 개발 규칙(PharmaMES 저장소)의 `Taskfile.yml`을 출발점으로, 아래를 바꾼다. (그 저장소에 없으면 보관된 WaferMES 문서의 Taskfile 명세를 쓴다.)
 
 | 태스크 | 명령 |
 |---|---|
 | `stack-up` / `stack-down` | `docker compose -f deploy/compose.dev.yml up -d --wait` / `down` |
 | `db-up` / `db-down` | 같은 compose에서 `db`만 |
 | `psql` | `docker compose -f deploy/compose.dev.yml exec db psql -U nv -d nv {{.CLI_ARGS}}` |
-| `gen` | Docker 안 sqlc (WaferMES와 같음) |
+| `gen` | Docker 안 sqlc (공통 개발 규칙과 같음) |
 | `lint` | `golangci-lint run ./...` → `worker/.venv/Scripts/python -m ruff check worker ml tools scripts` (CI에서는 `python -m ruff`) → `check-headers` → `python scripts/check_phi_logging.py` |
 | `test` | `go test -count=1 -p 1 ./...` |
 | `test-race` | `go test -race -count=1 -p 1 ./...` |
@@ -199,7 +202,7 @@ volumes: { nv-pg: {}, nv-pacs: {}, nv-ainode: {} }
 
 ### scripts/check_headers.py
 
-WaferMES `scripts/check_headers.py`를 복사해 시작하고 다음을 바꾼다.
+공통 개발 규칙(PharmaMES 저장소)의 `scripts/check_headers.py`를 복사해 시작하고 다음을 바꾼다.
 
 - 대상 확장자에 `.lua`, `.toml`, `requirements*.txt` 추가. 제외에 `worker/.venv/`, `ml/.venv/`, `.ruff_cache/` 추가.
 - 코드·설정 파일은 `연관:` 안에 `- 지시문서:`와 **`- 요구사항:`** 줄 모두 필수. `요구사항:` 값은 `없음 (…)` 또는 `REQ-`/`HAZ-`/`TST-` 번호를 포함해야 한다.

@@ -46,6 +46,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -60,7 +61,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ
@@ -145,8 +148,11 @@ erDiagram
         text train_manifest_sha256
         text code_git_sha
         jsonb train_config
-        jsonb gate_report
-        text status
+        text ledger_id "공통 모듈 원장 ID"
+        jsonb gate_report "원장 사본"
+        text status "원장 사본"
+        bytea signature
+        text signature_key_id
     }
 ```
 
@@ -171,7 +177,7 @@ erDiagram
 
 ## 상세 명세
 
-### 단계 (기획서 13.1~13.2)
+### 단계 (상세설계 13.1~13.2)
 
 | 단계 | 내용 | 산출물 (`work/{job_id}/`) |
 |---|---|---|
@@ -184,7 +190,7 @@ erDiagram
 - 전처리 함수는 `ml`이 그대로 import한다 (학습·추론 불일치 방지). 이 파일 헤더 `연관:`에 `ml/nvml/datasets.py`.
 - 진행률: 각 단계 시작·끝 + SEGMENT 윈도 10%마다 `job.changed`(트랜잭션 짧게, 임대 연장 겸용).
 
-### 재현성 (TST-PERF-001, 기획서 13.5)
+### 재현성 (TST-PERF-001, 상세설계 13.5)
 
 - `pipeline_hash` = sha256(전처리 설정 JSON + `nvworker` 패키지 판 + 단계 표).
 - ONNX Runtime: `intra_op_num_threads=4`, `inter_op=1`, 그래프 최적화 수준 고정, 결정적 실행 옵션.

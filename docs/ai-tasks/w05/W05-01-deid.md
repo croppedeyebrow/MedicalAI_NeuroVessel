@@ -30,7 +30,7 @@
 | 계층 | 이번 작업에서 할 일 |
 |---|---|
 | DB | `0007_deid`: `CREATE SCHEMA phi`, `phi.uid_map`(pgcrypto 암호화), 역할 `nv_phi`(phi 전용)·`nv_app`(phi 접근 없음), `study.date_shift_days`, 함수 `nv_relink(pseudo_uid)`(SECURITY DEFINER, nv_phi만 실행) |
-| 백엔드 | Python `deid/profile.py`(기획서 15.2 표), `deid/uidmap.py`(nv_phi 연결로만), 단계 `stages/deid.py`(격리→작업 폴더 비식별 사본, 격리 원본 삭제), `BurnedInAnnotation=YES` → `E_DICOM_PHI` · Go: gateway 정리 작업(`RESULT_SENT` 후 ainode 원본 시리즈 삭제, 24시간 넘은 격리 폴더 삭제) |
+| 백엔드 | Python `deid/profile.py`(상세설계 15.2 표), `deid/uidmap.py`(nv_phi 연결로만), 단계 `stages/deid.py`(격리→작업 폴더 비식별 사본, 격리 원본 삭제), `BurnedInAnnotation=YES` → `E_DICOM_PHI` · Go: gateway 정리 작업(`RESULT_SENT` 후 ainode 원본 시리즈 삭제, 24시간 넘은 격리 폴더 삭제) |
 | 캐싱 | 없음 — 식별 정보는 어떤 캐시에도 넣지 않는다 (시험으로 확인) |
 | 통신 | ainode `DELETE /series/{id}` (정리), 이후 모든 단계는 가명 UID만 |
 | 프론트 | 작업 상세의 비식별 요약 칸 (숫자만) |
@@ -46,6 +46,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -60,7 +61,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ
@@ -147,13 +150,13 @@ erDiagram
 | `tools/fakephi/{__init__.py,make.py,fake_values.py}` | 가짜 식별 DICOM 20종 | 시험 |
 | `worker/tests/{test_deid_profile.py,test_deid_leak_stack.py}` | TST-DEID-001~003 | 시험 |
 | `web/src/features/viewer/JobInfoPanel.tsx` | 비식별 요약 | 프론트 |
-| `docs/NeuroVessel/deid-profile.md` | 태그 처리 표 (기획서 15.2를 구현 기준으로) | DX |
+| `docs/NeuroVessel/deid-profile.md` | 태그 처리 표 (상세설계 15.2를 구현 기준으로) | DX |
 
 전체 구조는 [01-아키텍처 6장](../01-아키텍처.md).
 
 ## 상세 명세
 
-### 프로필 (기획서 15.2, PS3.15 부록 E 기본 + 날짜 이동·설명 정리 옵션)
+### 프로필 (상세설계 15.2, PS3.15 부록 E 기본 + 날짜 이동·설명 정리 옵션)
 
 | 태그 | 처리 |
 |---|---|

@@ -17,7 +17,7 @@
 |---|---|
 | 브랜치 | `feat/w02-02-pacs-roundtrip` (최신 `master`에서 생성) |
 | 주차 | 2주차 — 좌표·팬텀·PACS 왕복 |
-| 계획 시간 | 9h |
+| 계획 시간 | 8h |
 | 선행 작업 (master 병합 필요) | [W02-01](../w02/W02-01-geometry-phantom.md) `feat/w02-01-geometry-phantom` |
 | 요구사항 / 위험 / 시험 | REQ-ING-001, REQ-SEG-001 / HAZ-04(부분), HAZ-12 / TST-ING-001~002, TST-OUT-001 |
 
@@ -46,6 +46,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -60,7 +61,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ
@@ -220,7 +223,7 @@ end
 - 단계: `refmask`(원본 SeriesInstanceUID 해시로 `C:/nv-data/refmask/…` 찾기, 없으면 `FAILED_FINAL E_QC_VESSEL`) → `export`(SEG) → `send`.
 - `send`(트랜잭션 밖): ainode `POST /instances` → `POST /modalities/PACS/store {"Resources":[id],"Synchronous":true}` → 200 확인 → 트랜잭션: `result_object.sent_at`, `RESULT_SENT`, `outcome=NO_CANDIDATES`(지금은 검출이 없으므로), `job.changed`.
 
-### SEG (기획서 14.1)
+### SEG (상세설계 14.1)
 
 - `highdicom.seg.Segmentation`, `segmentation_type=BINARY`, 원본 인스턴스를 IPP 순으로 정렬해 `source_images`로.
 - 마스크는 **원본 볼륨 격자에 최근접 재표본한 뒤** 프레임 배열로 (geometry.py). 빈 프레임은 생략(`omit_empty_frames=True`).

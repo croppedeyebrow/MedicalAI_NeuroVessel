@@ -17,7 +17,7 @@
 |---|---|
 | 브랜치 | `feat/w04-02-status-sr` (최신 `master`에서 생성) |
 | 주차 | 4주차 — 작업 큐·결과 상태 ★ |
-| 계획 시간 | 5h |
+| 계획 시간 | 6h |
 | 선행 작업 (master 병합 필요) | [W04-01](../w04/W04-01-job-queue.md) `feat/w04-01-job-queue` |
 | 요구사항 / 위험 / 시험 | REQ-OUT-001, REQ-OUT-002 / HAZ-07 / TST-OUT-002~003 |
 
@@ -46,6 +46,7 @@ flowchart LR
     DEID["비식별"]
     SEG["혈관 분할"]
     DET["동맥류 후보"]
+    AF["해부학 필터"]
     MEAS["크기·위치"]
     OUT["SEG·SR 생성"]
     SEND["PACS 반환"]
@@ -60,7 +61,9 @@ flowchart LR
     ROUTE --> DEID
     DEID --> SEG
     SEG --> DET
-    DET --> MEAS
+    DET --> AF
+    AF --> MEAS
+    AF -.->|"제외됨 (SR에 기록)"| OUT
     MEAS --> OUT
     OUT --> SEND
     SEND --> READ
